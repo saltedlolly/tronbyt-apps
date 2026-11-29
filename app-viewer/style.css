@@ -1228,6 +1228,11 @@ body.dot-matrix-enabled .app-readme img.readme-device-square {
   font-family: 'Press Start 2P', monospace;
 }
 
+/* On the home page, app cards show Add to Tronbyt only once a Tronbyt Server is verified in this browser */
+html:not(.has-tronbyt-server) .card-actions .add-to-tronbyt-button {
+  display: none;
+}
+
 /* Add to Tronbyt's ▾ (a full-height segment, easy to tap) and its menu */
 .add-to-tronbyt-group .add-to-tronbyt-button {
   white-space: nowrap;

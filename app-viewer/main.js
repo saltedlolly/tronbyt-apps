@@ -533,6 +533,8 @@ function setupTronbytServerSettings() {
   function refreshSettings() {
     const saved = getSavedTronbytServer();
     const remembered = getRememberedTronbytServer();
+    // App cards on the home page show Add to Tronbyt only once a server is verified (app pages always show it)
+    document.documentElement.classList.toggle('has-tronbyt-server', Boolean(saved));
     const pending = getPendingConnection();
     input.value = pending?.serverUrl || saved || remembered || '';
     openButton.hidden = !saved;
