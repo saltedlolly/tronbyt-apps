@@ -100,6 +100,44 @@ export function shareablePageUrl(href = window.location.href) {
   return url.href;
 }
 
+// The app's install link (install/<app>), from its details page address: it carries on to installing the app on the
+// visitor's own Tronbyt Server, or asks for the server first
+export function installLinkUrl(href = window.location.href) {
+  const url = new URL(shareablePageUrl(href));
+  url.pathname = url.pathname.replace(/\/(details|install)\/([^/]+)$/, '/install/$2');
+  return url.href;
+}
+
+// "Copy install link" (the share sheet on phones and tablets), next to Add to Tronbyt on an app's page
+function createInstallLinkButton(app) {
+  const useShareSheet = Boolean(navigator.share) && window.matchMedia('(pointer: coarse)').matches;
+  const label = useShareSheet ? 'Share install link' : 'Copy install link';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn btn-outline-success install-link-button';
+  button.title = 'A link that opens this app on anyone\'s own Tronbyt server, ready to install';
+  setButtonContent(button, '🔗', label);
+  button.addEventListener('click', async () => {
+    const url = installLinkUrl();
+    if (useShareSheet) {
+      try {
+        await navigator.share({ title: `Install ${app.displayName || app.name} on your Tronbyt`, url });
+      } catch {
+        // Cancelled
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setButtonContent(button, '✓', 'Install link copied');
+      setTimeout(() => setButtonContent(button, '🔗', label), 2000);
+    } catch {
+      window.prompt('Copy this install link:', url);
+    }
+  });
+  return button;
+}
+
 // Share goes on the same row as the Back to Apps button at the top of the page, on the right
 function placeShareButton(title) {
   const backToApps = document.querySelector('body > .container > a.btn-secondary');
@@ -1598,6 +1636,7 @@ async function renderAppDetail() {
 
   reportContainer.appendChild(backButton);
   rightActions.appendChild(createAddToTronbytButton(app, isBroken));
+  if (!isBroken) rightActions.appendChild(createInstallLinkButton(app));
   rightActions.appendChild(reportControl);
   if (sourceLink) rightActions.appendChild(sourceLink);
   reportContainer.appendChild(rightActions);
