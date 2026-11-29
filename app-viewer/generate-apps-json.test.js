@@ -7,7 +7,7 @@ import {
   buildAppMetaTags,
   buildAppPrerender,
   buildAuthorPrerender,
-  markAsOpenPage,
+  markAsInstallPage,
   buildSitemap,
   escapeHtmlAttribute,
   buildRobotsTxt,
@@ -131,9 +131,9 @@ test('repoints a home page card tag from the old site address', () => {
     '<meta property="og:image" content="https://apps.tronbyt.com/cards/tronbyt-app-viewer-0123456789.png">');
 });
 
-test('open/<app> pages are the details page, marked to carry on to adding the app and kept out of search', () => {
-  const page = markAsOpenPage('<html><head><title>Clock</title></head><body></body></html>');
+test('install/<app> pages are the details page, marked to carry on to adding the app and kept out of search', () => {
+  const page = markAsInstallPage('<html><head><title>Clock</title></head><body></body></html>');
   assert.match(page, /<meta name="robots" content="noindex">/);
-  assert.match(page, /<meta name="tronbyt-open" content="add">\s*<\/head>/);
+  assert.match(page, /<meta name="tronbyt-install" content="add">\s*<\/head>/);
   assert.match(page, /<title>Clock<\/title>/);
 });

@@ -14,7 +14,7 @@ import { classifyReadmeImage, normalizeReadmeImageUrl } from './readme-images.js
 
 // --- CONFIG ---
 // Use GitHub Pages structure for both local and production
-const isDetailsPage = window.location.pathname.includes('/details/') || window.location.pathname.includes('/open/');
+const isDetailsPage = window.location.pathname.includes('/details/') || window.location.pathname.includes('/install/');
 const isAuthorPage = window.location.pathname.includes('/authors/');
 const isNestedPage = isDetailsPage || isAuthorPage;
 const BASE_PATH = isNestedPage ? '../' : '';
@@ -220,7 +220,7 @@ function openTronbytInstall(app) {
   window.open(installUrl, '_blank', 'noopener');
 }
 
-// From an "Add to my Tronbyt" link (open/<app> sends people without a saved server here with ?add=1)
+// From an "Add to my Tronbyt" link (install/<app> sends people without a saved server here with ?add=1)
 function addToTronbytFromLink(app) {
   const url = new URL(window.location.href);
   url.searchParams.delete('add');
@@ -1887,7 +1887,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   } else if (document.getElementById('app-content')) {
     // App detail page
     const addRequested = new URLSearchParams(window.location.search).get('add') === '1' ||
-      Boolean(document.querySelector('meta[name="tronbyt-open"]'));
+      Boolean(document.querySelector('meta[name="tronbyt-install"]'));
     tidyPageAddress();
     setupDotMatrixToggle();
     await renderAppDetail();
