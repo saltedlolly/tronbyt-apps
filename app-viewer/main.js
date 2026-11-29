@@ -108,16 +108,35 @@ export function installLinkUrl(href = window.location.href) {
   return url.href;
 }
 
-// "Copy install link" (the share sheet on phones and tablets), next to Add to Tronbyt on an app's page
-function createInstallLinkButton(app) {
+// Add to Tronbyt on an app's page, with a ▾ that opens "Copy install link" (the share sheet on phones and tablets)
+function createAddToTronbytSplitButton(app, isBroken) {
+  const addButton = createAddToTronbytButton(app, isBroken);
+  if (isBroken) return addButton;
+
+  const group = document.createElement('div');
+  group.className = 'btn-group add-to-tronbyt-group';
+
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'btn btn-success dropdown-toggle dropdown-toggle-split add-to-tronbyt-more';
+  toggle.dataset.bsToggle = 'dropdown';
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.title = 'More options: copy install link';
+  const hiddenLabel = document.createElement('span');
+  hiddenLabel.className = 'visually-hidden';
+  hiddenLabel.textContent = 'More Add to Tronbyt options';
+  toggle.appendChild(hiddenLabel);
+
   const useShareSheet = Boolean(navigator.share) && window.matchMedia('(pointer: coarse)').matches;
-  const label = useShareSheet ? 'Share install link' : 'Copy install link';
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'btn btn-outline-success install-link-button';
-  button.title = 'A link that opens this app on anyone\'s own Tronbyt server, ready to install';
-  setButtonContent(button, '🔗', label);
-  button.addEventListener('click', async () => {
+  const menu = document.createElement('ul');
+  menu.className = 'dropdown-menu dropdown-menu-dark dropdown-menu-end add-to-tronbyt-menu';
+  const item = document.createElement('li');
+  const linkButton = document.createElement('button');
+  linkButton.type = 'button';
+  linkButton.className = 'dropdown-item install-link-item';
+  linkButton.title = 'A link that opens this app on anyone\'s own Tronbyt server, ready to install';
+  setButtonContent(linkButton, '🔗', useShareSheet ? 'Share install link' : 'Copy install link');
+  linkButton.addEventListener('click', async () => {
     const url = installLinkUrl();
     if (useShareSheet) {
       try {
@@ -129,13 +148,17 @@ function createInstallLinkButton(app) {
     }
     try {
       await navigator.clipboard.writeText(url);
-      setButtonContent(button, '✓', 'Install link copied');
-      setTimeout(() => setButtonContent(button, '🔗', label), 2000);
+      setButtonContent(addButton, '✓', 'Install link copied');
+      setTimeout(() => setButtonContent(addButton, '+', 'Add to Tronbyt'), 2000);
     } catch {
       window.prompt('Copy this install link:', url);
     }
   });
-  return button;
+  item.appendChild(linkButton);
+  menu.appendChild(item);
+
+  group.append(addButton, toggle, menu);
+  return group;
 }
 
 // Share goes on the same row as the Back to Apps button at the top of the page, on the right
@@ -1635,8 +1658,7 @@ async function renderAppDetail() {
   }
 
   reportContainer.appendChild(backButton);
-  rightActions.appendChild(createAddToTronbytButton(app, isBroken));
-  if (!isBroken) rightActions.appendChild(createInstallLinkButton(app));
+  rightActions.appendChild(createAddToTronbytSplitButton(app, isBroken));
   rightActions.appendChild(reportControl);
   if (sourceLink) rightActions.appendChild(sourceLink);
   reportContainer.appendChild(rightActions);
