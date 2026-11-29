@@ -1229,6 +1229,10 @@ body.dot-matrix-enabled .app-readme img.readme-device-square {
 }
 
 /* Add to Tronbyt's ▾ (a full-height segment, easy to tap) and its menu */
+.add-to-tronbyt-group .add-to-tronbyt-button {
+  white-space: nowrap;
+}
+
 .add-to-tronbyt-group .add-to-tronbyt-more {
   border-left: 1px solid rgba(0, 0, 0, 0.35);
   min-width: 2.75rem;
