@@ -503,7 +503,8 @@ function setupTronbytServerSettings() {
     resetConnectionProgress();
     waiting = true;
     error.className = 'connection-status-pending';
-    error.textContent = 'Waiting for your server. Sign in on the new tab if asked, and it comes straight back here. Closed the tab? Select Verify again.';
+    const buttonLabel = form.querySelector('button[type="submit"]')?.textContent.trim() || 'Verify';
+    error.textContent = `Waiting for your server. Sign in on the new tab if asked, and it comes straight back here. Closed the tab? Select ${buttonLabel} again.`;
 
     troubleshootingTimer = window.setTimeout(() => {
       troubleshooting.hidden = false;
@@ -553,17 +554,22 @@ function setupTronbytServerSettings() {
   }
 
   // Opened to add an app (from an install link, or Add to Tronbyt with no server saved yet): the same dialog, with
-  // only the first line saying why it's asking
+  // the first line saying why it's asking
   const intro = modalElement.querySelector('.server-intro');
-  const defaultIntro = intro?.textContent;
+  const verifyButton = form.querySelector('button[type="submit"]');
+  const help = modalElement.querySelector('.server-help');
+  const defaultText = { intro: intro?.textContent, button: verifyButton?.textContent, help: help?.textContent };
 
+  // Adding an app goes on to the server's install page after the check, so the button says Continue
   function showAddingCopy(app) {
     const name = app ? app.displayName || app.name : null;
     if (intro) {
       intro.textContent = name
         ? `To add ${name}, first add your Tronbyt Server. You only need to do this once in this browser.`
-        : defaultIntro;
+        : defaultText.intro;
     }
+    if (verifyButton) verifyButton.textContent = name ? 'Continue' : defaultText.button;
+    if (help) help.textContent = name ? defaultText.help.replace('select Verify.', 'select Continue.') : defaultText.help;
   }
 
   modalElement.addEventListener('show.bs.modal', () => {
