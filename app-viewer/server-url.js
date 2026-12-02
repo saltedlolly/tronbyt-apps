@@ -34,6 +34,36 @@ export function isLocalNetworkHostname(hostname) {
     /^fe[89ab]/.test(normalized);
 }
 
+// The port as typed ("" when none), checked before the browser rejects it with a vaguer message.
+function typedPort(value) {
+  const hostAndPort = value.replace(/^https?:\/\//i, '').split(/[/?#]/)[0].split('@').pop();
+  const match = hostAndPort.match(/(?:\]|^[^:\[]*):(.*)$/);
+  return match ? match[1] : '';
+}
+
+// The host as typed, before the browser tidies it up (it would turn "192.168.1" into "192.168.0.1").
+function typedHost(value) {
+  const host = value.replace(/^https?:\/\//i, '').split(/[/?#]/)[0].split('@').pop();
+  if (host.startsWith('[')) return host.slice(0, host.indexOf(']') + 1);
+  return host.replace(/:\d*$/, '');
+}
+
+// A full IPv4 address, an IPv6 address in brackets, or a host name made of proper labels (letters, digits and
+// hyphens (and underscores, which some local names use), not starting or ending with a hyphen). Names with dots need a top-level part that isn't only digits.
+function isValidHost(host) {
+  if (!host) return false;
+  if (/^\[[a-f\d:.]+\]$/i.test(host)) return true;
+  if (/^[\d.]+$/.test(host)) {
+    const parts = host.split('.');
+    return parts.length === 4 && parts.every(part => /^\d{1,3}$/.test(part) && Number(part) <= 255);
+  }
+  const labels = host.split('.');
+  if (labels.length > 1 && /^\d+$/.test(labels[labels.length - 1])) return false;
+  if (labels.length > 1 && labels[labels.length - 1].length < 2) return false;
+  return host.length <= 253 &&
+    labels.every(label => /^[a-z\d_](?:[a-z\d_-]{0,61}[a-z\d_])?$/i.test(label));
+}
+
 export function normalizeServerUrl(value) {
   const trimmed = value.trim();
   if (!trimmed) {
@@ -48,6 +78,12 @@ export function normalizeServerUrl(value) {
   // Server's default port 8000 (as a plain local install runs), or 19191 for umbrel.local (the Umbrel app);
   // anything else gets https. What was typed in full is
   // kept as it is, and the guessed address is shown in the box, so it can be corrected.
+  const port = typedPort(trimmed);
+  // Only a numeric port gets this message: "javascript:alert(1)" also looks like a host and port.
+  if (/^\d+$/.test(port) && !(Number(port) >= 1 && Number(port) <= 65535)) {
+    throw new Error('The port must be a number from 1 to 65535, for example 192.168.1.20:8000.');
+  }
+
   const typedScheme = /^https?:\/\//i.test(trimmed);
   let url;
   try {
@@ -63,9 +99,8 @@ export function normalizeServerUrl(value) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new Error('The server address must use http:// or https://.');
   }
-  const validHostname = /^[a-z\d._-]+$/i.test(url.hostname) || /^\[[a-f\d:.]+\]$/i.test(url.hostname);
-  if (!url.hostname || !validHostname) {
-    throw new Error('Enter a valid server address.');
+  if (!isValidHost(typedHost(trimmed)) || !isValidHost(url.hostname)) {
+    throw new Error('Enter a valid server address, such as 192.168.1.20, tronbyt.local or tronbyt.example.com.');
   }
   if (url.username || url.password) {
     throw new Error('Enter a server address without credentials.');

@@ -82,6 +82,35 @@ test('rejects unsafe addresses', () => {
   assert.throws(() => normalizeServerUrl('https://user:password@example.test'), /without credentials/);
 });
 
+test('asks for an address when the box is empty', () => {
+  assert.throws(() => normalizeServerUrl(''), /Enter your Tronbyt Server address/);
+  assert.throws(() => normalizeServerUrl('   '), /Enter your Tronbyt Server address/);
+});
+
+test('rejects malformed addresses instead of letting the browser guess', () => {
+  // The browser would turn these into 192.168.0.1 and 1.0.0.2
+  for (const value of ['192.168.1', '1.2', '192.168.1.256', 'a..b', '-x.com', 'x-.local', 'x.c', 'host.123', 'foo bar']) {
+    assert.throws(() => normalizeServerUrl(value), /valid server address/, value);
+  }
+});
+
+test('rejects ports outside 1 to 65535', () => {
+  for (const value of ['192.168.1.20:0', '192.168.1.20:99999', 'https://tronbyt.example.com:70000']) {
+    assert.throws(() => normalizeServerUrl(value), /port must be a number from 1 to 65535/, value);
+  }
+  assert.throws(() => normalizeServerUrl('tronbyt.local:abc'), /valid server address/);
+});
+
+test('accepts usual server addresses, with or without a port', () => {
+  assert.equal(normalizeServerUrl('192.168.1.20'), 'http://192.168.1.20:8000');
+  assert.equal(normalizeServerUrl('192.168.1.20:8080'), 'http://192.168.1.20:8080');
+  assert.equal(normalizeServerUrl('tronbyt'), 'http://tronbyt:8000');
+  assert.equal(normalizeServerUrl('My_Server.local'), 'http://my_server.local:8000');
+  assert.equal(normalizeServerUrl('[fd00::1]:8000'), 'http://[fd00::1]:8000');
+  assert.equal(normalizeServerUrl('tronbyt.example.com'), 'https://tronbyt.example.com');
+  assert.equal(normalizeServerUrl('https://tronbyt.example.com:8443/'), 'https://tronbyt.example.com:8443');
+});
+
 test('builds an encoded community install URL', () => {
   assert.equal(
     buildCommunityInstallUrl('https://umbrel.local:19191', 'solar beams'),
