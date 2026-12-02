@@ -1,5 +1,4 @@
 import {
-  APP_VIEWER_PROTOCOL,
   CONNECTION_MAX_AGE_MS,
   TRONBYT_SERVER_STORAGE_KEY,
   buildCommunityInstallUrl,
@@ -226,21 +225,11 @@ function getSavedTronbytConnection() {
 }
 
 function getSavedTronbytServer() {
-  const connection = getSavedTronbytConnection();
-  return connection?.protocol === APP_VIEWER_PROTOCOL && connection.verifiedAt
-    ? connection.serverUrl
-    : null;
-}
-
-function getRememberedTronbytServer() {
   return getSavedTronbytConnection()?.serverUrl || null;
 }
 
-function setSavedTronbytServer(serverUrl, protocol) {
-  localStorage.setItem(
-    TRONBYT_SERVER_STORAGE_KEY,
-    serializeStoredConnection(serverUrl, protocol)
-  );
+function setSavedTronbytServer(serverUrl) {
+  localStorage.setItem(TRONBYT_SERVER_STORAGE_KEY, serializeStoredConnection(serverUrl));
 }
 
 function clearSavedTronbytServer() {
@@ -394,13 +383,12 @@ function createConnectionState() {
 // already open still works; a new address (or an expired check) starts a new one.
 function beginTronbytConnection(serverUrl) {
   let pending = getPendingConnection();
-  const reusable = pending && pending.serverUrl === serverUrl && pending.protocol === APP_VIEWER_PROTOCOL &&
+  const reusable = pending && pending.serverUrl === serverUrl &&
     typeof pending.createdAt === 'number' && Date.now() - pending.createdAt <= CONNECTION_MAX_AGE_MS;
   if (!reusable) {
     pending = {
       state: createConnectionState(),
       serverUrl,
-      protocol: APP_VIEWER_PROTOCOL,
       returnPath: `${window.location.pathname}${window.location.search}${window.location.hash}`,
       createdAt: Date.now()
     };
@@ -417,18 +405,14 @@ function consumeTronbytConnectionCallback() {
 
   const pending = getPendingConnection();
   const returnedState = params.get('state');
-  const returnedProtocol = params.get('protocol');
-  const validation = validateConnectionCallback(pending, returnedState, returnedProtocol);
+  const validation = validateConnectionCallback(pending, returnedState);
 
   if (!validation.valid) {
     if (validation.clearPending) clearPendingConnection();
-    if (validation.reason === 'protocol') {
-      return { error: 'This server does not support the required App Viewer connection protocol. Update Tronbyt Server and try again.' };
-    }
     return { error: 'This connection confirmation is invalid or has expired. Please select Continue again.' };
   }
 
-  setSavedTronbytServer(pending.serverUrl, APP_VIEWER_PROTOCOL);
+  setSavedTronbytServer(pending.serverUrl);
   clearPendingConnection();
 
   const returnUrl = new URL(pending.returnPath || '/', window.location.origin);
@@ -530,11 +514,10 @@ function setupTronbytServerSettings() {
 
   function refreshSettings() {
     const saved = getSavedTronbytServer();
-    const remembered = getRememberedTronbytServer();
     // App cards on the home page show Add to Tronbyt only once a server is verified (app pages always show it)
     document.documentElement.classList.toggle('has-tronbyt-server', Boolean(saved));
     const pending = getPendingConnection();
-    input.value = pending?.serverUrl || saved || remembered || '';
+    input.value = pending?.serverUrl || saved || '';
     openButton.hidden = !saved;
     if (saved) {
       openButton.href = saved;
@@ -575,8 +558,7 @@ function setupTronbytServerSettings() {
 
     const pending = getPendingConnection();
     if (pending && typeof pending.createdAt === 'number' &&
-        Date.now() - pending.createdAt <= CONNECTION_MAX_AGE_MS &&
-        pending.protocol === APP_VIEWER_PROTOCOL) {
+        Date.now() - pending.createdAt <= CONNECTION_MAX_AGE_MS) {
       showPendingConnection(pending);
     } else if (pending) {
       clearPendingConnection();

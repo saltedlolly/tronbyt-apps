@@ -1,5 +1,4 @@
 export const TRONBYT_SERVER_STORAGE_KEY = 'tronbyt.apps.verifiedServerUrl';
-export const APP_VIEWER_PROTOCOL = 1;
 export const CONNECTION_MAX_AGE_MS = 10 * 60 * 1000;
 export const CONNECTION_HELP_DELAY_MS = 20 * 1000;
 export const DEFAULT_SERVER_PORT = '8000';
@@ -129,49 +128,34 @@ export function buildCommunityInstallUrl(serverUrl, appSlug, updated = null) {
   return installUrl.href;
 }
 
-export function buildServerConnectionUrl(serverUrl, state, protocol = APP_VIEWER_PROTOCOL) {
+export function buildServerConnectionUrl(serverUrl, state) {
   const baseUrl = normalizeServerUrl(serverUrl);
   const connectionUrl = new URL('/integrations/apps-viewer/connect', baseUrl);
-  connectionUrl.searchParams.set('protocol', String(protocol));
   connectionUrl.searchParams.set('state', state);
   return connectionUrl.href;
 }
 
+// The saved server: its address and when it was checked. Anything else (unreadable, unsafe, never checked) is
+// ignored, so the App Viewer simply asks for the server again.
 export function parseStoredConnection(value) {
   if (!value) return null;
-
   try {
     const parsed = JSON.parse(value);
-    if (parsed && typeof parsed.serverUrl === 'string') {
-      const verifiedAt = typeof parsed.verifiedAt === 'string' && !Number.isNaN(Date.parse(parsed.verifiedAt))
-        ? parsed.verifiedAt
-        : null;
-      return {
-        serverUrl: normalizeServerUrl(parsed.serverUrl),
-        protocol: Number.isInteger(parsed.protocol) ? parsed.protocol : null,
-        verifiedAt
-      };
+    if (!parsed || typeof parsed.serverUrl !== 'string' || typeof parsed.verifiedAt !== 'string' ||
+        Number.isNaN(Date.parse(parsed.verifiedAt))) {
+      return null;
     }
-  } catch {
-    // Addresses saved by the earlier, unversioned implementation were strings.
-  }
-
-  try {
-    return { serverUrl: normalizeServerUrl(value), protocol: null, verifiedAt: null };
+    return { serverUrl: normalizeServerUrl(parsed.serverUrl), verifiedAt: parsed.verifiedAt };
   } catch {
     return null;
   }
 }
 
-export function serializeStoredConnection(serverUrl, protocol = APP_VIEWER_PROTOCOL, verifiedAt = new Date().toISOString()) {
-  return JSON.stringify({
-    serverUrl: normalizeServerUrl(serverUrl),
-    protocol,
-    verifiedAt
-  });
+export function serializeStoredConnection(serverUrl, verifiedAt = new Date().toISOString()) {
+  return JSON.stringify({ serverUrl: normalizeServerUrl(serverUrl), verifiedAt });
 }
 
-export function validateConnectionCallback(pending, returnedState, returnedProtocol, now = Date.now()) {
+export function validateConnectionCallback(pending, returnedState, now = Date.now()) {
   if (!pending || typeof pending !== 'object' || typeof pending.state !== 'string') {
     return { valid: false, clearPending: false, reason: 'missing' };
   }
@@ -180,9 +164,6 @@ export function validateConnectionCallback(pending, returnedState, returnedProto
   }
   if (typeof pending.createdAt !== 'number' || now - pending.createdAt > CONNECTION_MAX_AGE_MS) {
     return { valid: false, clearPending: true, reason: 'expired' };
-  }
-  if (pending.protocol !== APP_VIEWER_PROTOCOL || returnedProtocol !== String(APP_VIEWER_PROTOCOL)) {
-    return { valid: false, clearPending: true, reason: 'protocol' };
   }
   if (typeof pending.serverUrl !== 'string') {
     return { valid: false, clearPending: true, reason: 'server' };

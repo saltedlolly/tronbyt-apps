@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  APP_VIEWER_PROTOCOL,
   CONNECTION_HELP_DELAY_MS,
   CONNECTION_MAX_AGE_MS,
   buildCommunityInstallUrl,
@@ -134,34 +133,26 @@ test("adds the app's last update to the install URL as Unix seconds, if it's a r
 test('builds a server connection URL with one-time state', () => {
   assert.equal(
     buildServerConnectionUrl('http://umbrel.local:19192', 'test-state'),
-    'http://umbrel.local:19192/integrations/apps-viewer/connect?protocol=1&state=test-state'
+    'http://umbrel.local:19192/integrations/apps-viewer/connect?state=test-state'
   );
 });
 
-test('stores the verified protocol and verification time with the address', () => {
+test('stores the verification time with the address', () => {
   const verifiedAt = '2026-10-02T12:00:00.000Z';
-  const stored = serializeStoredConnection('http://umbrel.local:19192', APP_VIEWER_PROTOCOL, verifiedAt);
-  assert.deepEqual(parseStoredConnection(stored), {
-    serverUrl: 'http://umbrel.local:19192',
-    protocol: APP_VIEWER_PROTOCOL,
-    verifiedAt
-  });
+  const stored = serializeStoredConnection('http://umbrel.local:19192', verifiedAt);
+  assert.deepEqual(parseStoredConnection(stored), { serverUrl: 'http://umbrel.local:19192', verifiedAt });
 });
 
-test('reads an address saved by the earlier unversioned viewer as unverified', () => {
-  assert.deepEqual(parseStoredConnection('http://umbrel.local:19192'), {
-    serverUrl: 'http://umbrel.local:19192',
-    protocol: null,
-    verifiedAt: null
-  });
-});
-
-test('ignores malformed or unsafe stored connections', () => {
+test('ignores malformed, unsafe or unchecked stored connections', () => {
   assert.equal(parseStoredConnection('{not-json'), null);
-  assert.equal(parseStoredConnection(JSON.stringify({ serverUrl: 'javascript:alert(1)', protocol: 1 })), null);
+  assert.equal(parseStoredConnection('http://umbrel.local:19192'), null);
+  assert.equal(parseStoredConnection(JSON.stringify({ serverUrl: 'javascript:alert(1)', verifiedAt: '2026-10-02T12:00:00Z' })), null);
+  assert.equal(parseStoredConnection(JSON.stringify({ serverUrl: 'https://example.test' })), null);
+  assert.equal(parseStoredConnection(JSON.stringify({ serverUrl: 'https://example.test', verifiedAt: 'not-a-date' })), null);
+  // Saved by the demo before the protocol field was dropped: still fine
   assert.equal(
-    parseStoredConnection(JSON.stringify({ serverUrl: 'https://example.test', protocol: 1, verifiedAt: 'not-a-date' })).verifiedAt,
-    null
+    parseStoredConnection(JSON.stringify({ serverUrl: 'https://example.test', protocol: 1, verifiedAt: '2026-10-02T12:00:00Z' })).serverUrl,
+    'https://example.test'
   );
 });
 
@@ -170,36 +161,30 @@ test('accepts a matching, current callback', () => {
   const pending = {
     state: 'matching-state',
     serverUrl: 'http://umbrel.local:19192',
-    protocol: APP_VIEWER_PROTOCOL,
     createdAt: now - 1000
   };
-  assert.deepEqual(validateConnectionCallback(pending, 'matching-state', '1', now), {
+  assert.deepEqual(validateConnectionCallback(pending, 'matching-state', now), {
     valid: true,
     clearPending: true,
     reason: null
   });
 });
 
-test('rejects mismatched, expired, and unsupported callbacks', () => {
+test('rejects mismatched and expired callbacks', () => {
   const now = 1_000_000;
   const pending = {
     state: 'expected-state',
     serverUrl: 'http://umbrel.local:19192',
-    protocol: APP_VIEWER_PROTOCOL,
     createdAt: now - 1000
   };
 
-  assert.equal(validateConnectionCallback(pending, 'other-state', '1', now).reason, 'state');
-  assert.equal(validateConnectionCallback(null, 'expected-state', '1', now).reason, 'missing');
+  assert.equal(validateConnectionCallback(pending, 'other-state', now).reason, 'state');
+  assert.equal(validateConnectionCallback(null, 'expected-state', now).reason, 'missing');
   assert.equal(
-    validateConnectionCallback({ ...pending, createdAt: now - CONNECTION_MAX_AGE_MS - 1 }, 'expected-state', '1', now).reason,
+    validateConnectionCallback({ ...pending, createdAt: now - CONNECTION_MAX_AGE_MS - 1 }, 'expected-state', now).reason,
     'expired'
   );
-  assert.equal(validateConnectionCallback(pending, 'expected-state', '2', now).reason, 'protocol');
-  assert.equal(validateConnectionCallback(pending, 'expected-state', '01', now).reason, 'protocol');
-  assert.equal(validateConnectionCallback(pending, 'expected-state', null, now).reason, 'protocol');
-  assert.equal(validateConnectionCallback({ ...pending, protocol: 2 }, 'expected-state', '1', now).reason, 'protocol');
-  assert.equal(validateConnectionCallback({ ...pending, serverUrl: 'not a {host}' }, 'expected-state', '1', now).reason, 'server');
+  assert.equal(validateConnectionCallback({ ...pending, serverUrl: 'not a {host}' }, 'expected-state', now).reason, 'server');
 });
 
 test('shows connection troubleshooting after the waiting period', () => {
