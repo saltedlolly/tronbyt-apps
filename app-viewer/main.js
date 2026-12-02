@@ -390,20 +390,25 @@ function createConnectionState() {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// Selecting Verify again for the same address reopens the server with the same one-time code, so a tab that's
+// already open still works; a new address (or an expired check) starts a new one.
 function beginTronbytConnection(serverUrl) {
-  const state = createConnectionState();
-  const pending = {
-    state,
-    serverUrl,
-    protocol: APP_VIEWER_PROTOCOL,
-    returnPath: `${window.location.pathname}${window.location.search}${window.location.hash}`,
-    createdAt: Date.now()
-  };
-  localStorage.setItem(PENDING_CONNECTION_STORAGE_KEY, JSON.stringify(pending));
+  let pending = getPendingConnection();
+  const reusable = pending && pending.serverUrl === serverUrl && pending.protocol === APP_VIEWER_PROTOCOL &&
+    typeof pending.createdAt === 'number' && Date.now() - pending.createdAt <= CONNECTION_MAX_AGE_MS;
+  if (!reusable) {
+    pending = {
+      state: createConnectionState(),
+      serverUrl,
+      protocol: APP_VIEWER_PROTOCOL,
+      returnPath: `${window.location.pathname}${window.location.search}${window.location.hash}`,
+      createdAt: Date.now()
+    };
+    localStorage.setItem(PENDING_CONNECTION_STORAGE_KEY, JSON.stringify(pending));
+  }
 
-  const connectionUrl = buildServerConnectionUrl(serverUrl, state);
-  window.open(connectionUrl, '_blank', 'noopener');
-  return connectionUrl;
+  window.open(buildServerConnectionUrl(serverUrl, pending.state), '_blank', 'noopener');
+  return pending;
 }
 
 function consumeTronbytConnectionCallback() {
@@ -470,11 +475,9 @@ function setupTronbytServerSettings() {
   const openButton = document.getElementById('open-tronbyt-server');
   const settingsLabel = document.getElementById('tronbyt-settings-label');
   const settingsButton = document.querySelector('.server-settings-button');
-  const continueLink = document.getElementById('continue-tronbyt-connection');
   const troubleshooting = document.getElementById('connection-troubleshooting');
-  const retryButton = document.getElementById('retry-tronbyt-connection');
-  const cancelButton = document.getElementById('cancel-tronbyt-connection');
   let troubleshootingTimer = null;
+  let waiting = false;
 
   const requiredElements = [
     input,
@@ -482,10 +485,7 @@ function setupTronbytServerSettings() {
     clearButton,
     openButton,
     settingsLabel,
-    continueLink,
-    troubleshooting,
-    retryButton,
-    cancelButton
+    troubleshooting
   ];
   if (requiredElements.some(element => !element)) {
     console.warn('Tronbyt Server settings are unavailable because the page markup is incomplete.');
@@ -496,16 +496,14 @@ function setupTronbytServerSettings() {
     if (troubleshootingTimer) window.clearTimeout(troubleshootingTimer);
     troubleshootingTimer = null;
     troubleshooting.hidden = true;
-    continueLink.hidden = true;
+    waiting = false;
   }
 
   function showPendingConnection(pending) {
     resetConnectionProgress();
-    const connectionUrl = buildServerConnectionUrl(pending.serverUrl, pending.state, pending.protocol);
+    waiting = true;
     error.className = 'connection-status-pending';
-    error.textContent = 'Continue in the new tab and sign in to Tronbyt if asked. Your server then comes straight back here.';
-    continueLink.href = connectionUrl;
-    continueLink.hidden = false;
+    error.textContent = 'Waiting for your server. Sign in on the new tab if asked, and it comes straight back here. Closed the tab? Select Verify again.';
 
     troubleshootingTimer = window.setTimeout(() => {
       troubleshooting.hidden = false;
@@ -518,9 +516,9 @@ function setupTronbytServerSettings() {
   // a confirmation that is just arriving close the dialog first.
   // Listen for both: a new tab hides this one; a new window (or a phone switching apps) may only take the focus.
   function explainIfStillWaiting() {
-    if (document.visibilityState !== 'visible' || continueLink.hidden) return;
+    if (document.visibilityState !== 'visible' || !waiting) return;
     window.setTimeout(() => {
-      if (!continueLink.hidden && getPendingConnection()) {
+      if (waiting && getPendingConnection()) {
         if (troubleshootingTimer) window.clearTimeout(troubleshootingTimer);
         troubleshootingTimer = null;
         troubleshooting.hidden = false;
@@ -600,11 +598,9 @@ function setupTronbytServerSettings() {
     try {
       const normalized = normalizeServerUrl(input.value);
       input.value = normalized;
-      const connectionUrl = beginTronbytConnection(normalized);
-      const pending = getPendingConnection();
-      ownConnectionState = pending?.state || null;
+      const pending = beginTronbytConnection(normalized);
+      ownConnectionState = pending.state;
       showPendingConnection(pending);
-      continueLink.href = connectionUrl;
     } catch (validationError) {
       resetConnectionProgress();
       error.className = 'connection-status-error';
@@ -614,18 +610,6 @@ function setupTronbytServerSettings() {
 
   clearButton.addEventListener('click', () => {
     clearSavedTronbytServer();
-    clearPendingConnection();
-    resetConnectionProgress();
-    error.textContent = '';
-    error.className = '';
-    refreshSettings();
-  });
-
-  retryButton.addEventListener('click', () => {
-    form.requestSubmit();
-  });
-
-  cancelButton.addEventListener('click', () => {
     clearPendingConnection();
     resetConnectionProgress();
     error.textContent = '';

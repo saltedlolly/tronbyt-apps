@@ -1418,12 +1418,6 @@ html:not(.has-tronbyt-server) .card-actions .add-to-tronbyt-button {
   line-height: 1.5;
   padding-top: 1rem;
 }
-.connection-troubleshooting-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: space-between;
-}
 .connection-complete {
   align-items: center;
   display: flex;
